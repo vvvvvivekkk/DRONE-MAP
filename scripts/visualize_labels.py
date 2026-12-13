@@ -119,12 +119,13 @@ def main() -> None:
     class_names = load_class_names(args.names)
     logger.info(f"Classes: {class_names}")
 
-    images = sorted(img_dir.glob("*.png"))
+    # Recurse so both flat (images/*.png) and split (images/train/*.png) layouts work.
+    images = sorted(p for ext in ("*.png", "*.jpg") for p in img_dir.rglob(ext))
     if args.limit:
         images = images[: args.limit]
 
     for img_path in images:
-        lbl = lbl_dir / f"{img_path.stem}.txt"
+        lbl = lbl_dir / img_path.relative_to(img_dir).with_suffix(".txt")
         rows = read_yolo_labels(lbl)
         img = Image.open(img_path).convert("RGB")
         overlay = draw_boxes(img, rows, class_names)

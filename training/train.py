@@ -1,7 +1,7 @@
 """
 YOLO training loop for drone-map perception.
 
-Trains a landing-zone + obstacle detector on synthetic data, optionally with
+Trains the 9-class SkyMap detector (people, vehicles, birds, drones, trees, buildings, clutter, power lines, safe landing) on synthetic data, optionally with
 real images mixed in. Logs to Weights & Biases when `WANDB_API_KEY` is set.
 
 Usage:
@@ -21,8 +21,31 @@ logger = logging.getLogger("dronemap.train")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 
+def _assert_gpu(device: str) -> None:
+    """Hard-fail early if GPU is requested but unavailable — don't silently fall back to CPU."""
+    if device == "cpu":
+        return
+    try:
+        import torch
+    except ImportError:
+        raise SystemExit("torch not installed. `pip install -r requirements-gpu.txt`")
+    if not torch.cuda.is_available():
+        raise SystemExit(
+            "CUDA is not available but --device != cpu. "
+            "Run `python scripts/check_gpu.py` to diagnose, or pass --device cpu."
+        )
+    # Log device details
+    try:
+        idx = int(device.split(":")[-1]) if ":" in device else int(device)
+    except ValueError:
+        idx = 0
+    name = torch.cuda.get_device_name(idx)
+    mem_gb = torch.cuda.get_device_properties(idx).total_memory / (1024 ** 3)
+    logger.info("GPU %d: %s (%.1f GiB)", idx, name, mem_gb)
+
+
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Train drone-map perception model.")
+    p = argparse.ArgumentParser(description="Train drone-map perception model (GPU-first).")
     p.add_argument("--data", type=str, default="training/dataset.yaml")
     p.add_argument(
         "--model",
@@ -32,16 +55,29 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--epochs", type=int, default=100)
     p.add_argument("--imgsz", type=int, default=640)
-    p.add_argument("--batch", type=int, default=16)
-    p.add_argument("--device", type=str, default="0", help="`0` for CUDA:0, `cpu` for CPU.")
+    p.add_argument("--batch", type=int, default=-1,
+                   help="Batch size. -1 = auto-pick for your GPU VRAM (recommended).")
+    p.add_argument("--device", type=str, default="0",
+                   help="CUDA device index (`0`), multi-GPU (`0,1`), or `cpu`.")
     p.add_argument("--name", type=str, default="dronemap_run")
     p.add_argument("--patience", type=int, default=30, help="Early-stop patience in epochs.")
     p.add_argument("--project", type=str, default="runs/dronemap")
+    p.add_argument("--amp", dest="amp", action="store_true", default=True,
+                   help="Mixed precision (default on; disables with --no-amp).")
+    p.add_argument("--no-amp", dest="amp", action="store_false")
+    p.add_argument("--cache", type=str, default="ram", choices=["ram", "disk", "False"],
+                   help="Cache dataset in RAM (fastest), disk, or off. Defaults to RAM.")
+    p.add_argument("--workers", type=int, default=8, help="Data loader workers.")
+    p.add_argument("--allow-cpu", action="store_true",
+                   help="Allow CPU training without failing (not recommended).")
     return p.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+
+    if not args.allow_cpu:
+        _assert_gpu(args.device)
 
     if os.getenv("WANDB_API_KEY"):
         try:
@@ -53,9 +89,10 @@ def main() -> None:
     logger.info("Base model: %s", args.model)
     model = YOLO(args.model)
 
+    cache_arg = False if args.cache == "False" else args.cache
     logger.info(
-        "Training | data=%s epochs=%d imgsz=%d batch=%d device=%s",
-        args.data, args.epochs, args.imgsz, args.batch, args.device,
+        "Training | data=%s epochs=%d imgsz=%d batch=%s device=%s amp=%s cache=%s workers=%d",
+        args.data, args.epochs, args.imgsz, args.batch, args.device, args.amp, cache_arg, args.workers,
     )
     results = model.train(
         data=args.data,
@@ -66,6 +103,9 @@ def main() -> None:
         name=args.name,
         project=args.project,
         patience=args.patience,
+        amp=args.amp,
+        cache=cache_arg,
+        workers=args.workers,
         save=True,
         plots=True,
         exist_ok=False,

@@ -410,12 +410,39 @@ def setup_render(cfg, out_path):
     scene.render.image_settings.file_format = 'PNG'
     scene.render.filepath = out_path
 
-    # GPU rendering (CUDA on RTX 4060 etc.)
+    # GPU rendering: OptiX (RT cores on RTX cards) > CUDA > HIP/Metal > CPU.
+    backend = _pick_best_compute()
+    scene.cycles.device = 'GPU' if backend != 'NONE' else 'CPU'
+    print(f"[drone-map] Cycles compute backend: {backend}")
+    # Fewer samples + denoiser = same look, much faster on GPU.
+    scene.cycles.use_adaptive_sampling = True
+    scene.cycles.adaptive_threshold = 0.05
+    scene.cycles.use_denoising = True
+    if backend == 'OPTIX':
+        try:
+            scene.cycles.denoiser = 'OPTIX'
+        except TypeError:
+            pass
+
+
+def _pick_best_compute() -> str:
+    """Enable every GPU of the best available backend; return its name."""
     prefs = bpy.context.preferences.addons['cycles'].preferences
-    prefs.compute_device_type = 'CUDA'
-    for device in prefs.devices:
-        device.use = True
-    scene.cycles.device = 'GPU'
+    for backend in ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI'):
+        try:
+            prefs.compute_device_type = backend
+        except TypeError:
+            continue  # backend not compiled into this Blender build
+        try:
+            prefs.get_devices()
+        except Exception:
+            prefs.refresh_devices()
+        gpus = [d for d in prefs.devices if d.type == backend]
+        if gpus:
+            for d in prefs.devices:
+                d.use = d.type == backend
+            return backend
+    return 'NONE'
 
 
 # -------------------------------------------------------------------

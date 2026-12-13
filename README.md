@@ -1,149 +1,108 @@
-# DRONE-MAP
+# DRONE-MAP — SkyMap
 
-**Synthetic-data-driven perception for Indian delivery drones.**
+**Google Maps for delivery drones: a 3D map to plan the route, eyes to see what the map doesn't know, and the logic to fly out, drop the parcel, and come home.**
 
-We give Indian delivery-drone operators the perception layer they can't build themselves — safe landing-zone detection and obstacle avoidance trained on procedurally-generated Indian urban scenes.
+A delivery drone needs to answer three questions on every flight:
 
-**Sibling project:** [agri-sync](https://github.com/vvvvvivekkk/agri-sync) — same pipeline, applied to rice paddy + weed detection for agri drones.
+| Question | What answers it | Where in this repo |
+|---|---|---|
+| *Which way do I fly?* | 3D voxel map of the city (buildings, trees, power lines, no-fly zones) + 3D A* route planner | `skymap/occupancy.py`, `skymap/planner.py` |
+| *What's in front of me right now?* | 9-class camera detector: **person, vehicle, bird, drone, tree, building, rooftop clutter, power line, safe landing spot** | `skymap/classes.py`, `training/`, `inference/` |
+| *What do I do about it?* | Mission loop: take off → cruise → re-plan around birds/drones → find a clear spot on the roof → land → drop → fly home | `skymap/mission.py` |
 
----
-
-## Why this exists
-
-Indian drone delivery is scaling (Skye Air, Garuda Aerospace, TSAW, TechEagle, Vecros). Every operator hits the same wall: **their drone can't see Indian urban environments well enough to drop a package safely.** GPS is accurate to ~5m; rooftops are chaos (water tanks, laundry, tarpaulins, satellite dishes); Western datasets don't contain Indian semantics; collecting real labeled data is prohibitively expensive.
-
-We solve one layer, deeply: **procedurally-generate labeled Indian urban scenes, train perception models on them, ship ONNX exports that run at 30 FPS on Jetson Orin, wrap it in an SDK drone ops teams can integrate in days.**
-
-See [`docs/PRODUCT.md`](docs/PRODUCT.md) for the full product thesis, ICP, pricing, and 24-month roadmap.
+**Sibling project:** [agri-sync](https://github.com/vvvvvivekkk/agri-sync) — same synthetic-data idea, applied to rice paddy + weed detection.
 
 ---
 
-## What's in this repo
+## How the model learns to see
+
+Labelling thousands of drone images by hand is the expensive part, so the training data comes from three places:
+
+1. **Synthetic cities** (`skymap/world.py`, `skymap/render.py`): procedurally generated Indian-style city blocks rendered from drone viewpoints. Every pixel's identity is known, so every label is perfect and free.
+2. **Real public drone datasets** (`skymap/datasets/`): VisDrone (downloads automatically), plus converters for Stanford Drone, Semantic Drone (TU Graz), UAVid, AeroScapes, Anti-UAV/AOT (birds + drones), Det-Fly and TTPLA (power lines). Each one only labels some of our 9 classes.
+3. **Label completion** (`scripts/complete_labels.py`): a "teacher" model trained on synthetic data fills in the classes a real dataset never labelled (e.g. VisDrone has people and cars but no trees or roofs), without ever overwriting a human label.
+
+The final model trains on synthetic + real together and is **scored on real images only**, so the number you see is honest.
 
 ```
-drone-map/
-├── blender_scripts/       # Procedural scene generation (Blender + Python)
-│   └── generate_scene.py
-├── config/
-│   └── scene_config.yaml  # Scene DSL — buildings, rooftops, obstacles, camera, lighting
-├── scripts/
-│   └── generate_dataset.py  # Production CLI: validate, generate, stats (resumable)
-├── training/
-│   ├── train.py           # YOLO11 training loop (W&B optional)
-│   ├── evaluate.py        # Sim vs. real benchmark runner
-│   ├── export_onnx.py     # Export for edge deploy (ONNX, TensorRT)
-│   └── dataset.yaml       # YOLO dataset config
-├── inference/
-│   ├── api.py             # FastAPI inference service
-│   ├── schemas.py         # Pydantic request/response models
-│   ├── runtime.py         # ONNX Runtime wrapper
-│   └── Dockerfile         # Containerized service
-├── sdk/
-│   └── dronemap_sdk/      # Customer-facing Python SDK (cloud + edge modes)
-├── deployment/
-│   └── docker-compose.yml # Local dev stack
-├── tests/                 # pytest unit tests
-├── docs/
-│   ├── PRODUCT.md         # Product thesis (read first)
-│   ├── ARCHITECTURE.md    # System design
-│   ├── roadmap.md         # Quarterly engineering plan
-│   ├── setup.md           # Local dev install
-│   └── papers.md          # Reading list
-├── .github/workflows/
-│   └── ci.yml             # Lint + typecheck + tests + Docker build on PR
-├── pyproject.toml         # Python packaging (install `dronemap`)
-├── Makefile               # make generate / train / serve / docker-up / ...
-├── requirements.txt       # Training deps
-└── requirements-inference.txt  # Slim inference-only deps
+synthetic cities ──► teacher model ──► completes labels on real datasets
+        │                                        │
+        └───────────────► final model ◄──────────┘   (validated on real images only)
+                              │
+                     ONNX / TensorRT ──► mission simulator / Jetson / API
 ```
 
 ---
 
-## Quick start (5 minutes)
+## Run it on a Windows laptop with an NVIDIA GPU
+
+Tested target: RTX 4060 Laptop (8 GB).
+
+1. Install **Python 3.11** from python.org (tick *Add to PATH*) and a recent NVIDIA driver.
+2. Double-click **`setup_gpu.bat`** — creates `.venv`, installs PyTorch (CUDA 12.4) and everything else, then checks the GPU.
+3. Double-click **`train_gpu.bat`** — runs the whole pipeline (below). Overnight on a 4060.
+   - Quick 30–45 min check first: `train_gpu.bat --quick`
+   - It is resumable: if it stops, run it again and finished stages are skipped.
+   - Redo from a stage: `train_gpu.bat --from final`
+
+| Stage | What happens | Output |
+|---|---|---|
+| gpu | refuses to continue without CUDA | — |
+| synth | renders ~8,000 synthetic drone images | `data/skymap/` |
+| teacher | trains YOLO11 on synthetic only | `runs/dronemap/teacher/` |
+| real | downloads + converts VisDrone; picks up any other set in `data/real/<name>` | `data/real/` |
+| complete | teacher fills missing classes on real images | `data/real/*/labels` (originals kept in `labels_orig`) |
+| mix | synthetic + real (real ×3) for training; real-only validation | `data/mix/` |
+| final | trains the final model starting from the teacher | `runs/dronemap/final/weights/best.pt` |
+| export | ONNX (+ TensorRT engine if installed) | `best.onnx` |
+| mission | flies a simulated delivery using the trained model as its eyes | `runs/missions/yolo/mission.gif` |
+
+Adding another dataset, e.g. Semantic Drone downloaded by hand:
+
+```bat
+.venv\Scripts\python scripts\ingest_real.py list
+.venv\Scripts\python scripts\ingest_real.py ingest semantic_drone --src D:\datasets\semantic_drone
+train_gpu.bat --from complete
+```
+
+Your own drone videos (pre-labelled by the model, then you correct them in CVAT / Label Studio):
+
+```bat
+.venv\Scripts\python scripts\autolabel_video.py --src D:\videos\tello --teacher runs\dronemap\final\weights\best.pt --out data\real\own_tello
+```
+
+## Other entry points
 
 ```bash
-# Clone + venv
-git clone https://github.com/vvvvvivekkk/DRONE-MAP.git
-cd DRONE-MAP
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"
-
-# Install PyYAML inside Blender's own Python (see docs/setup.md step 2)
-
-# Render 20 sample scenes
-make validate
-make generate COUNT=20
-
-# Check what you got
-make stats OUT=data/synthetic
-
-# Train (needs GPU + ultralytics)
-pip install -e ".[train]"
-make train
-
-# Export + serve
-python training/export_onnx.py --weights runs/dronemap/dronemap_run/weights/best.pt
-pip install -e ".[inference]"
-make serve     # → http://localhost:8000/docs
-```
-
-Full step-by-step in [`docs/setup.md`](docs/setup.md).
-
----
-
-## Example — calling the inference API
-
-```python
-from dronemap_sdk import Client
-
-with Client(api_key="sk-...", base_url="http://localhost:8000") as c:
-    result = c.detect_file("drone_frame.jpg", altitude_m=25.0)
-    print(f"Found {len(result.safe_zones)} safe landing zones")
-    print(f"Avoid {len(result.obstacles)} obstacles")
-    print(f"Inference took {result.inference_ms:.1f} ms")
-```
-
-Or on-device (Jetson Orin):
-
-```python
-from dronemap_sdk import EdgeDetector
-
-det = EdgeDetector(onnx_path="/models/dronemap-v0.1.onnx")
-detections, latency, _ = det.detect_file("/dev/shm/camera.jpg")
+python scripts/run_mission.py --seed 7                          # perfect-vision baseline flight
+python scripts/run_mission.py --perception yolo --weights <best.pt>
+python scripts/generate_dataset_v2.py --count 2000 --out data/skymap
+uvicorn inference.api:app --port 8000                           # REST API (9 classes + range estimate)
+pytest -q                                                       # 21 tests
 ```
 
 ---
 
-## Architecture at a glance
+## Status (Dec 2026)
 
-```
-Scene YAML  →  Blender job  →  labeled images  →  YOLO training
-                                                          ↓
-                                                     ONNX export
-                                                          ↓
-                                      ┌──────────────┴──────────────┐
-                                      ↓                             ↓
-                              FastAPI service                Jetson Orin
-                              (cloud mode)                   (edge mode)
-                                      ↓                             ↓
-                                      └──────── SDK ────────────────┘
-                                                          ↓
-                                          Customer drone's flight controller
-                                                  (MAVLink LANDING_TARGET)
-```
+Working prototype, CPU-verified; GPU training is the next step.
 
-Full system design in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+- Synthetic generator: 9 classes, ~24 images/s on 2 CPU cores.
+- Planner: 300 m city, 3D route in ~3 s.
+- Missions with perfect vision: 3/3 seeds delivered and returned, 0 collisions, closest bird 4–8.5 m.
+- Missions with a 1-epoch CPU smoke model: delivered, but saw **no birds** and passed one at 2 m. The GPU-trained model is what closes that gap.
+- Real-data pipeline tested on VisDrone val (548 images, 38,759 boxes).
 
----
+More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/JETSON.md`](docs/JETSON.md) · [`docs/papers.md`](docs/papers.md) · [`docs/roadmap.md`](docs/roadmap.md) · [`docs/PRODUCT.md`](docs/PRODUCT.md)
 
-## Status
+## Dataset licences
 
-Alpha scaffold (Dec 2026). Generator runs end-to-end. Baseline model not yet trained. First paying customer target: Q1 2028. See [`docs/roadmap.md`](docs/roadmap.md) for quarterly milestones.
+Public datasets keep their own licences (several are non-commercial / research-only); `scripts/ingest_real.py info <name>` prints each one. Converted data stays in `data/` and is never committed. Don't train on downloaded YouTube videos — use your own footage or datasets whose licence allows it.
 
-## Contributing
+## Contact
 
-This is Vivek Reddy's project, currently solo. If you're an Indian drone-ops engineer and want to pilot an early version, reach out: https://linkedin.com/in/vivekreddyaleti
+Vivek Reddy — https://linkedin.com/in/vivekreddyaleti
 
 ## License
 
-Apache 2.0 (open source generator and SDK). Model weights and premium scene packs licensed separately — see [`docs/PRODUCT.md`](docs/PRODUCT.md).
+Apache 2.0 for the code. Dataset and model-weight licences as above.

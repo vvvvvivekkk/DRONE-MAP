@@ -85,13 +85,12 @@ class _RenderCfg(BaseModel):
 
 
 class SceneConfig(BaseModel):
+    model_config = {"extra": "allow"}  # allow unknown keys (rooftop_obstacles, lighting, etc.)
+
     area: _AreaCfg
     buildings: _BuildingsCfg
     camera: _CameraCfg
     render: _RenderCfg
-
-    class Config:
-        extra = "allow"  # allow unknown keys (rooftop_obstacles, lighting, etc.)
 
 
 def _load_config(path: Path) -> SceneConfig:

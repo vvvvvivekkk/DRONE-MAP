@@ -82,3 +82,22 @@ lighting:
 
 render:
   samples: 32
+
+# ---- v2 (SkyMap) -----------------------------------------------------------
+city:
+  street_width_m_min: 6.0
+  street_width_m_max: 11.0
+  block_m_min: 24.0
+  block_m_max: 42.0
+  park_probability: 0.1
+  open_lot_probability: 0.1
+  power_line_probability_per_street: 0.45
+  no_fly_zones_max: 2
+
+agents:
+  people_per_100m_road: 6.0
+  rooftop_person_probability: 0.15
+  birds_min: 6
+  birds_max: 30
+  drones_min: 0
+  drones_max: 5

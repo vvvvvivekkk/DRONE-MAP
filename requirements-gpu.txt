@@ -1,0 +1,30 @@
+# GPU-accelerated runtime (CUDA 12.x on RTX 4060 / Jetson Orin).
+#
+# Install order matters — run these BEFORE requirements.txt so the correct
+# torch wheel wins, then reinstall common deps:
+#
+#   pip install -r requirements-gpu.txt --extra-index-url https://download.pytorch.org/whl/cu124
+#   pip install -r requirements.txt
+#
+# For Jetson Orin (JetPack 6, aarch64): use the NVIDIA-provided torch wheel
+# from https://developer.nvidia.com/embedded/downloads instead of pytorch.org.
+
+# PyTorch + CUDA 12.4
+torch>=2.5.0
+torchvision>=0.20.0
+
+# Ultralytics — pulls torch, picks up CUDA automatically
+ultralytics>=8.3.0
+
+# ONNX Runtime GPU (CUDA 12). Use `onnxruntime-gpu` (NOT `onnxruntime`) in prod.
+onnxruntime-gpu>=1.19.0
+
+# TensorRT is OPTIONAL and not installed by default (wheels often fail on Windows).
+# Laptop: ONNX Runtime CUDA is enough. Jetson: TensorRT ships with JetPack.
+#   pip install tensorrt   # only if you want a .engine file on x86 Linux/Windows
+
+# Vision utilities
+opencv-python>=4.9.0
+onnx>=1.16
+onnxslim>=0.1.30
+scipy>=1.11

@@ -25,7 +25,9 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .runtime import DroneMapRuntime
+from .mock_runtime import MockDroneMapRuntime
 from .schemas import (
+    CLASS_ORDER,
     DetectRequest,
     DetectResponse,
     HealthResponse,
@@ -38,6 +40,9 @@ WEIGHTS = Path(os.getenv("DRONEMAP_WEIGHTS", "/models/latest.onnx"))
 VERSION = os.getenv("DRONEMAP_VERSION", "dev")
 INPUT_SIZE = int(os.getenv("DRONEMAP_INPUT_SIZE", "640"))
 LOG_LEVEL = os.getenv("DRONEMAP_LOG_LEVEL", "INFO").upper()
+REQUIRE_GPU = os.getenv("DRONEMAP_REQUIRE_GPU", "0").lower() in ("1", "true", "yes")
+PREFER_TRT = os.getenv("DRONEMAP_PREFER_TENSORRT", "0").lower() in ("1", "true", "yes")
+MOCK_MODE = os.getenv("DRONEMAP_MOCK", "0").lower() in ("1", "true", "yes")
 
 logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logger = logging.getLogger("dronemap.api")
@@ -49,16 +54,23 @@ _state: dict = {"runtime": None}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    if WEIGHTS.exists():
+    if MOCK_MODE:
+        logger.warning("DRONEMAP_MOCK=1 — serving heuristic mock detector (no model).")
+        _state["runtime"] = MockDroneMapRuntime(weights_path=WEIGHTS, input_size=INPUT_SIZE, version=f"mock-{VERSION}")
+    elif WEIGHTS.exists():
         logger.info("Loading model from %s (v=%s)", WEIGHTS, VERSION)
         _state["runtime"] = DroneMapRuntime(
-            weights_path=WEIGHTS, input_size=INPUT_SIZE, version=VERSION,
+            weights_path=WEIGHTS,
+            input_size=INPUT_SIZE,
+            version=VERSION,
+            prefer_tensorrt=PREFER_TRT,
+            require_gpu=REQUIRE_GPU,
         )
         logger.info("Model ready.")
     else:
         logger.warning(
             "No weights file at %s — API will start but /v1/detect will 503. "
-            "Mount a model or set DRONEMAP_WEIGHTS.",
+            "Set DRONEMAP_MOCK=1 for mock mode, or mount a model via DRONEMAP_WEIGHTS.",
             WEIGHTS,
         )
     yield
@@ -67,7 +79,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="drone-map Inference API",
-    description="Landing-zone + obstacle perception for Indian delivery drones.",
+    description="9-class perception (people, vehicles, birds, drones, structures, landing zones) for delivery drones.",
     version=VERSION,
     lifespan=lifespan,
 )
@@ -100,7 +112,7 @@ def list_models() -> ModelsResponse:
     info = ModelInfo(
         version=rt.meta.version,
         task="detect",
-        classes=["safe_landing", "obstacle"],
+        classes=[c.value for c in CLASS_ORDER],
         input_size=rt.meta.input_size,
     )
     return ModelsResponse(active=info, available=[info])
@@ -117,6 +129,7 @@ def detect(req: DetectRequest) -> DetectResponse:
             image_base64=req.image_base64,
             confidence_threshold=req.confidence_threshold,
             iou_threshold=req.iou_threshold,
+            hfov_deg=req.hfov_deg,
         )
     except Exception as e:
         logger.exception("Inference failed")

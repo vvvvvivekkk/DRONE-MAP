@@ -26,6 +26,7 @@ class Detection:
     cls: str
     confidence: float
     bbox: BBox
+    range_m: Optional[float] = None
 
 
 @dataclass
@@ -42,7 +43,16 @@ class DetectResult:
 
     @property
     def obstacles(self) -> list[Detection]:
-        return [d for d in self.detections if d.cls == "obstacle"]
+        """Everything that is not a landing zone."""
+        return [d for d in self.detections if d.cls != "safe_landing"]
+
+    @property
+    def airborne(self) -> list[Detection]:
+        """Birds and other drones — collision hazards in cruise."""
+        return [d for d in self.detections if d.cls in ("bird", "drone")]
+
+    def by_class(self, cls: str) -> list[Detection]:
+        return [d for d in self.detections if d.cls == cls]
 
 
 class Client:
@@ -108,6 +118,7 @@ class Client:
                 cls=d["cls"],
                 confidence=d["confidence"],
                 bbox=BBox(**d["bbox"]),
+                range_m=d.get("range_m"),
             )
             for d in body.get("detections", [])
         ]

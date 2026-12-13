@@ -31,12 +31,14 @@ class EdgeDetector:
         image_bytes: bytes,
         confidence_threshold: float = 0.25,
         iou_threshold: float = 0.5,
+        hfov_deg: float = 70.0,
     ):
         b64 = base64.b64encode(image_bytes).decode("ascii")
         return self._rt.detect(
             image_base64=b64,
             confidence_threshold=confidence_threshold,
             iou_threshold=iou_threshold,
+            hfov_deg=hfov_deg,
         )
 
     def detect_file(self, path: Union[str, Path], **kwargs):

@@ -1,5 +1,7 @@
 # One-shot: setup (if needed) -> quick end-to-end check -> full training run.
 # Launched by start_training.bat. Every step is logged to logs\*.log.
+# Extra arguments are passed to the full run, e.g. --final-imgsz 800 --final-epochs 30
+param([Parameter(ValueFromRemainingArguments = $true)][string[]]$PipelineArgs = @())
 $ErrorActionPreference = "Continue"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -75,5 +77,6 @@ if (-not (Test-Path "runs\missions\yolo_quick\mission_log.json")) {
 
 # ---------------------------------------------------------------- full run
 Log "Full training run (overnight). Safe to stop and restart: finished stages are skipped."
-Run "full.log" @($Venv, "scripts\pipeline.py") | Out-Null
+if ($PipelineArgs.Count -gt 0) { Log ("Full-run options: " + ($PipelineArgs -join " ")) }
+Run "full.log" (@($Venv, "scripts\pipeline.py") + $PipelineArgs) | Out-Null
 if (Test-Path "runs\missions\yolo\mission_log.json") { Log "ALL DONE: runs\missions\yolo\mission.gif" } else { Log "Full run stopped early (see logs\full.log). Double-click start_training.bat to resume." }

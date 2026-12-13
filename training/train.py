@@ -108,7 +108,7 @@ def main() -> None:
         workers=args.workers,
         save=True,
         plots=True,
-        exist_ok=False,
+        exist_ok=True,  # re-running a stage reuses its folder (the pipeline looks there)
         verbose=True,
     )
 

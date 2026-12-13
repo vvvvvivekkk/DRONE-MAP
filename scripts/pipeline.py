@@ -56,9 +56,17 @@ def trained(weights: Path) -> bool:
     return weights.exists() and ((run_dir / "confusion_matrix.png").exists() or (run_dir / ".done").exists())
 
 
+REAL_BASE = ROOT / "data" / "real"   # set per run mode in main(): data/real or data/real_quick
+
+
 def real_sets() -> list[Path]:
-    base = ROOT / "data" / "real"
+    base = REAL_BASE
     return sorted(p for p in base.glob("*") if (p / "source.json").exists()) if base.exists() else []
+
+
+def has_split(d: Path, split: str) -> bool:
+    img = d / "images" / split
+    return img.exists() and any(img.iterdir())
 
 
 def is_completed(d: Path) -> bool:
@@ -134,9 +142,22 @@ def main() -> None:
              "--workers", args.workers, "--cache", "ram" if q else "disk", "--patience", 20, "--device", args.device], "teacher")
 
     # 4. Real data ------------------------------------------------------------
-    vd = ROOT / "data/real/visdrone"
-    if not args.no_visdrone and want("real", (vd / "source.json").exists()):
-        splits = ["val"] if q else ["train", "val"]
+    global REAL_BASE
+    REAL_BASE = ROOT / "data" / ("real_quick" if q else "real")
+    vd = REAL_BASE / "visdrone"
+    splits = ["val"] if q else ["train", "val"]
+    # Older versions put the quick run's val-only VisDrone in data/real; move it aside
+    # so the full run downloads the full set and completes it with the full teacher.
+    if not q and (vd / "source.json").exists() and not has_split(vd, "train"):
+        dest = ROOT / "data" / "real_quick" / "visdrone"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            shutil.rmtree(dest)
+        shutil.move(str(vd), str(dest))
+        print("[real] moved the quick run's val-only VisDrone to data/real_quick; downloading the full set")
+    real_ran = False
+    if not args.no_visdrone and want("real", (vd / "source.json").exists() and all(has_split(vd, sp) for sp in splits)):
+        real_ran = True
         run([PY, "scripts/ingest_real.py", "ingest", "visdrone", "--download", "--splits", *splits,
              "--out", vd], "real")
     sets = real_sets()
@@ -148,10 +169,13 @@ def main() -> None:
     if sets and want("complete", not todo):
         if not teacher_w.exists():
             sys.exit("[complete] teacher weights missing - run the teacher stage first.")
+        real_ran = True
         run([PY, "scripts/complete_labels.py", "--real", *(todo or sets), "--teacher", teacher_w,
              "--imgsz", 960, "--batch", 8, "--device", args.device], "complete")
 
     # 6. Mix --------------------------------------------------------------------
+    if real_ran and mix_dir.exists():
+        shutil.rmtree(mix_dir)  # real data changed: rebuild the mix
     if want("mix", (mix_dir / "dataset.yaml").exists()):
         cmd = [PY, "scripts/build_mix.py", "--synthetic", synth_dir, "--out", mix_dir]
         if real_sets():

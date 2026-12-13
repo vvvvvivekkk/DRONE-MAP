@@ -1,0 +1,8 @@
+# Minimal set to run the inference service (no training deps).
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+onnxruntime>=1.19.0
+numpy>=1.24.0
+pillow>=10.0.0
+prometheus-fastapi-instrumentator>=7.0.0

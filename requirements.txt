@@ -1,0 +1,20 @@
+# Training dependencies.
+# Inference-only: use requirements-inference.txt instead.
+# Install:  pip install -r requirements.txt
+
+# Core
+pydantic>=2.9.0
+pyyaml>=6.0
+typer>=0.15.0
+rich>=13.0
+numpy>=1.24.0
+pillow>=10.0.0
+
+# Training
+ultralytics>=8.3.0
+opencv-python>=4.9.0
+matplotlib>=3.8.0
+tqdm>=4.66.0
+
+# Experiment tracking (optional — only used if WANDB_API_KEY is set)
+wandb>=0.18.0

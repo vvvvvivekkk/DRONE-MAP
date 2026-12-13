@@ -1,0 +1,87 @@
+# Urban scene generation parameters for delivery-drone landing-zone detection.
+# Change these to vary your synthetic dataset.
+
+area:
+  size_meters: 60.0            # Square ground plot, 60m x 60m (small neighborhood)
+  ground_rgb: [0.35, 0.3, 0.25]  # Dry Indian ground / street color
+
+# Procedural buildings - blocks with flat rooftops (typical Indian urban housing)
+buildings:
+  count_min: 6
+  count_max: 14
+  footprint_m_min: 6.0         # Smallest building footprint
+  footprint_m_max: 14.0        # Largest building footprint
+  height_m_min: 4.0            # 1-2 storey
+  height_m_max: 18.0           # 4-6 storey
+  wall_color_rgb_options:
+    - [0.75, 0.68, 0.55]       # Beige
+    - [0.65, 0.55, 0.45]       # Tan
+    - [0.55, 0.5, 0.45]        # Grey-brown
+    - [0.8, 0.5, 0.35]         # Terracotta
+    - [0.6, 0.45, 0.35]        # Brown
+    - [0.55, 0.55, 0.55]       # Concrete grey
+  min_gap_m: 2.0               # Minimum alley between buildings
+
+# Rooftop clutter - obstacles the drone must avoid when landing
+rooftop_obstacles:
+  water_tank:
+    probability_per_roof: 0.7  # 70% of rooftops have a water tank
+    size_cm_min: 80
+    size_cm_max: 150
+    color_rgb: [0.1, 0.25, 0.55]   # Blue Sintex tank
+  ac_unit:
+    count_per_roof_min: 0
+    count_per_roof_max: 3
+    size_cm: 60
+    color_rgb: [0.85, 0.85, 0.85]  # White
+  satellite_dish:
+    probability_per_roof: 0.3
+    size_cm: 70
+    color_rgb: [0.9, 0.9, 0.9]     # Off-white
+  laundry_rack:
+    probability_per_roof: 0.4
+    size_cm: 100
+    color_rgb: [0.8, 0.6, 0.4]     # Wood / colored clothes
+
+# Safe landing zone sizing - the detector's target class
+landing_zone:
+  min_clear_radius_m: 1.5      # A landing spot must be at least this clear
+  color_marker_debug: [0.2, 0.9, 0.3]  # Bright green outline, for debug only (not used in final labels)
+
+# Street-level clutter - obstacles if drone descends to street
+street_obstacles:
+  tree:
+    density_per_sqm_min: 0.01
+    density_per_sqm_max: 0.03
+    height_m_min: 3.0
+    height_m_max: 7.0
+    color_rgb: [0.15, 0.35, 0.1]
+  vehicle:
+    density_per_sqm_min: 0.005
+    density_per_sqm_max: 0.02
+    color_rgb_options:
+      - [0.7, 0.2, 0.2]        # Red car
+      - [0.9, 0.9, 0.9]        # White car
+      - [0.2, 0.3, 0.7]        # Blue car
+      - [0.9, 0.7, 0.1]        # Yellow auto-rickshaw
+
+# Drone camera - looks down at an angle (typical approach view)
+camera:
+  altitude_m_min: 15.0         # Delivery drones usually approach from 15-50m
+  altitude_m_max: 50.0
+  tilt_deg_min: -10.0          # Nadir (straight down) ± tilt
+  tilt_deg_max: 10.0
+  fov_degrees: 70
+  image_width: 640
+  image_height: 640
+
+lighting:
+  sun_elevation_deg_min: 25    # Morning / evening
+  sun_elevation_deg_max: 80    # Near noon
+  sun_strength_min: 2.0
+  sun_strength_max: 5.0
+  haze_density_min: 0.0        # Clear air
+  haze_density_max: 0.3        # Indian dusty / foggy conditions
+
+render:
+  samples: 32                  # Low = fast, grainy. 64+ for final dataset.

@@ -1,0 +1,10 @@
+# YOLO dataset configuration for drone-map landing-zone + obstacle detection.
+
+path: ../data/synthetic        # Root dir containing images/ and labels/
+train: images                   # Training images (inside path)
+val: images                     # Validation (TEMP: same as train for first smoke-test)
+                                # Swap to ../benchmarks/real_v1/images once real data lands.
+
+names:
+  0: safe_landing
+  1: obstacle

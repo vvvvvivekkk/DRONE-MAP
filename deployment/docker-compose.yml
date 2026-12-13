@@ -1,0 +1,29 @@
+# drone-map local dev stack
+#
+# Up:    docker compose -f deployment/docker-compose.yml up --build
+# Down:  docker compose -f deployment/docker-compose.yml down
+#
+# Expects a trained ONNX model at ./runs/dronemap/<run>/weights/best.onnx.
+# Export one with:  python training/export_onnx.py --weights <best.pt>
+
+services:
+  inference:
+    build:
+      context: ..
+      dockerfile: inference/Dockerfile
+    container_name: dronemap-inference
+    ports:
+      - "8000:8000"
+    volumes:
+      - ../runs:/runs:ro
+    environment:
+      - DRONEMAP_WEIGHTS=/runs/dronemap/dronemap_run/weights/best.onnx
+      - DRONEMAP_VERSION=dev-local
+      - DRONEMAP_INPUT_SIZE=640
+      - DRONEMAP_LOG_LEVEL=INFO
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/v1/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

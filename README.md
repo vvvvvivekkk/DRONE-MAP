@@ -1,82 +1,149 @@
 # DRONE-MAP
 
-Procedural virtual maps for delivery-drone perception.
-Starter task: **urban landing zone detection** (safe vs. blocked rooftops and open spaces).
+**Synthetic-data-driven perception for Indian delivery drones.**
 
-Final year project / research direction — same procedural generation + YOLO + sim-to-real pipeline as the sibling agri project, but for the Indian delivery-drone problem.
+We give Indian delivery-drone operators the perception layer they can't build themselves — safe landing-zone detection and obstacle avoidance trained on procedurally-generated Indian urban scenes.
 
-**Sibling project:** [agri-sync](https://github.com/vvvvvivekkk/agri-sync) — procedural scene generator for agri-drone perception (rice paddy + weed detection).
-
----
-
-## What this will do
-
-1. **Blender scripts** build 3D urban scenes — Indian rooftops, slums, streets, open spaces, power lines, trees — using procedural rules + free assets + OpenStreetMap data.
-2. For each rendered image, the script writes a **segmentation mask** or **YOLO-format bounding boxes** marking safe landing zones vs. obstacles.
-3. **Training script** fine-tunes a YOLO or segmentation model on the synthetic images.
-4. **Evaluation script** measures the sim-to-real gap on real drone photos.
-
-The trained model is what a delivery drone (think Skye Air, Garuda Aerospace, TSAW) would run on-board to decide where it's safe to drop a package.
+**Sibling project:** [agri-sync](https://github.com/vvvvvivekkk/agri-sync) — same pipeline, applied to rice paddy + weed detection for agri drones.
 
 ---
 
-## Why this problem
+## Why this exists
 
-- Indian delivery drone market: ~900 startups, ~$1.39B projected by 2030.
-- [Skye Air](https://www.skyeair.com) raised $9M Series B in March 2026 and is live in Gurugram with doorstep deliveries.
-- [Garuda Aerospace](https://www.garudaaerospace.com) aims to deploy 6,000–8,000 delivery drones across 400 districts.
-- The hard unsolved problem: **where does the drone drop the package?** Indian rooftops are chaotic — water tanks, laundry lines, tarpaulins, satellite dishes. GPS alone is not enough.
-- Synthetic data gives us the labels without flying for months.
+Indian drone delivery is scaling (Skye Air, Garuda Aerospace, TSAW, TechEagle, Vecros). Every operator hits the same wall: **their drone can't see Indian urban environments well enough to drop a package safely.** GPS is accurate to ~5m; rooftops are chaos (water tanks, laundry, tarpaulins, satellite dishes); Western datasets don't contain Indian semantics; collecting real labeled data is prohibitively expensive.
 
----
+We solve one layer, deeply: **procedurally-generate labeled Indian urban scenes, train perception models on them, ship ONNX exports that run at 30 FPS on Jetson Orin, wrap it in an SDK drone ops teams can integrate in days.**
 
-## Project status
-
-**Dec 2026 — planning phase.**
-
-What exists:
-- Repo scaffold + sibling-project linking.
-- Research + reading list shared with [agri-sync](https://github.com/vvvvvivekkk/agri-sync).
-
-What's next (sequencing after agri-sync ships its first results):
-1. Fork agri-sync scaffold → swap crop scenes for urban scenes.
-2. Pull OpenStreetMap data for a Hyderabad or Gurugram neighborhood using the Blosm Blender plugin.
-3. Populate with free rooftop, water-tank, and vehicle 3D assets.
-4. Generate 10,000 scenes with safe/blocked landing-zone labels.
-5. Train YOLO or Segformer; benchmark on real drone photos (Tello flights + UAVid public dataset).
-6. Measure sim-to-real gap for Indian urban conditions.
+See [`docs/PRODUCT.md`](docs/PRODUCT.md) for the full product thesis, ICP, pricing, and 24-month roadmap.
 
 ---
 
-## Planned folder structure
+## What's in this repo
 
 ```
 drone-map/
-├── blender_scripts/      # Procedural urban scene generation
-│   └── generate_scene.py (TODO)
-├── training/             # YOLO / Segformer training + evaluation
+├── blender_scripts/       # Procedural scene generation (Blender + Python)
+│   └── generate_scene.py
 ├── config/
-│   └── scene_config.yaml # City params, building density, lighting
-├── data/
-│   ├── synthetic/        # Generated images + labels (gitignored)
-│   ├── real/             # Real drone photos for benchmark
-│   └── assets/           # 3D building, vehicle, tree models
-└── docs/
-    ├── roadmap.md        # 5-month plan
-    └── papers.md         # Reference reading list
+│   └── scene_config.yaml  # Scene DSL — buildings, rooftops, obstacles, camera, lighting
+├── scripts/
+│   └── generate_dataset.py  # Production CLI: validate, generate, stats (resumable)
+├── training/
+│   ├── train.py           # YOLO11 training loop (W&B optional)
+│   ├── evaluate.py        # Sim vs. real benchmark runner
+│   ├── export_onnx.py     # Export for edge deploy (ONNX, TensorRT)
+│   └── dataset.yaml       # YOLO dataset config
+├── inference/
+│   ├── api.py             # FastAPI inference service
+│   ├── schemas.py         # Pydantic request/response models
+│   ├── runtime.py         # ONNX Runtime wrapper
+│   └── Dockerfile         # Containerized service
+├── sdk/
+│   └── dronemap_sdk/      # Customer-facing Python SDK (cloud + edge modes)
+├── deployment/
+│   └── docker-compose.yml # Local dev stack
+├── tests/                 # pytest unit tests
+├── docs/
+│   ├── PRODUCT.md         # Product thesis (read first)
+│   ├── ARCHITECTURE.md    # System design
+│   ├── roadmap.md         # Quarterly engineering plan
+│   ├── setup.md           # Local dev install
+│   └── papers.md          # Reading list
+├── .github/workflows/
+│   └── ci.yml             # Lint + typecheck + tests + Docker build on PR
+├── pyproject.toml         # Python packaging (install `dronemap`)
+├── Makefile               # make generate / train / serve / docker-up / ...
+├── requirements.txt       # Training deps
+└── requirements-inference.txt  # Slim inference-only deps
 ```
 
 ---
 
-## Related work
+## Quick start (5 minutes)
 
-- [Safe Landing Zone Detection from Synthetic Data (arXiv 2412.15486)](https://arxiv.org/html/2412.15486v1) — direct prior work. U-Net trained on procedurally-generated landing scenes.
-- [Synthetic-to-Real Pipeline for Safe Landing (arXiv 2606.14767)](https://arxiv.org/pdf/2606.14767) — Transformer-based OneFormer, photorealistic urban environments.
-- [VTOL Vision-Based Landing (arXiv 2412.08102)](https://arxiv.org/pdf/2412.08102) — YOLO for helipad detection, synthetic data augmentation.
-- [SafeUAV (ECCV workshops 2018)](https://openaccess.thecvf.com/content_ECCVW_2018/papers/11130/Marcu_SafeUAV_Learning_to_estimate_depth_and_safe_landing_areas_for_ECCVW_2018_paper.pdf) — foundational paper, synthetic aerial dataset for safe-landing segmentation.
-- [AeroVerse UAV-Agent Benchmark (arXiv 2408.15511)](https://arxiv.org/pdf/2408.15511) — Unreal Engine 4 + AirSim for urban drone sim.
-- [Immersive 3D DaaS Simulator (arXiv 2310.19199)](https://arxiv.org/html/2310.19199) — Unity-based drone-as-a-service urban sim.
+```bash
+# Clone + venv
+git clone https://github.com/vvvvvivekkk/DRONE-MAP.git
+cd DRONE-MAP
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e ".[dev]"
 
-## Sibling project
+# Install PyYAML inside Blender's own Python (see docs/setup.md step 2)
 
-- [agri-sync](https://github.com/vvvvvivekkk/agri-sync) — procedural rice paddy + weed detection. Ship this first, then port the pipeline here.
+# Render 20 sample scenes
+make validate
+make generate COUNT=20
+
+# Check what you got
+make stats OUT=data/synthetic
+
+# Train (needs GPU + ultralytics)
+pip install -e ".[train]"
+make train
+
+# Export + serve
+python training/export_onnx.py --weights runs/dronemap/dronemap_run/weights/best.pt
+pip install -e ".[inference]"
+make serve     # → http://localhost:8000/docs
+```
+
+Full step-by-step in [`docs/setup.md`](docs/setup.md).
+
+---
+
+## Example — calling the inference API
+
+```python
+from dronemap_sdk import Client
+
+with Client(api_key="sk-...", base_url="http://localhost:8000") as c:
+    result = c.detect_file("drone_frame.jpg", altitude_m=25.0)
+    print(f"Found {len(result.safe_zones)} safe landing zones")
+    print(f"Avoid {len(result.obstacles)} obstacles")
+    print(f"Inference took {result.inference_ms:.1f} ms")
+```
+
+Or on-device (Jetson Orin):
+
+```python
+from dronemap_sdk import EdgeDetector
+
+det = EdgeDetector(onnx_path="/models/dronemap-v0.1.onnx")
+detections, latency, _ = det.detect_file("/dev/shm/camera.jpg")
+```
+
+---
+
+## Architecture at a glance
+
+```
+Scene YAML  →  Blender job  →  labeled images  →  YOLO training
+                                                          ↓
+                                                     ONNX export
+                                                          ↓
+                                      ┌──────────────┴──────────────┐
+                                      ↓                             ↓
+                              FastAPI service                Jetson Orin
+                              (cloud mode)                   (edge mode)
+                                      ↓                             ↓
+                                      └──────── SDK ────────────────┘
+                                                          ↓
+                                          Customer drone's flight controller
+                                                  (MAVLink LANDING_TARGET)
+```
+
+Full system design in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Status
+
+Alpha scaffold (Dec 2026). Generator runs end-to-end. Baseline model not yet trained. First paying customer target: Q1 2028. See [`docs/roadmap.md`](docs/roadmap.md) for quarterly milestones.
+
+## Contributing
+
+This is Vivek Reddy's project, currently solo. If you're an Indian drone-ops engineer and want to pilot an early version, reach out: https://linkedin.com/in/vivekreddyaleti
+
+## License
+
+Apache 2.0 (open source generator and SDK). Model weights and premium scene packs licensed separately — see [`docs/PRODUCT.md`](docs/PRODUCT.md).

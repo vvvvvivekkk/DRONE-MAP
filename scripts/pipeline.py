@@ -48,6 +48,14 @@ def run(cmd: list, stage: str) -> None:
     print(f"[{stage}] done in {(time.time() - t0) / 60:.1f} min", flush=True)
 
 
+def trained(weights: Path) -> bool:
+    """A training run counts as finished only after Ultralytics' final validation
+    (which writes confusion_matrix.png). best.pt alone is saved every epoch, so it
+    would make an interrupted run look finished and skip the rest of its training."""
+    run_dir = weights.parent.parent
+    return weights.exists() and ((run_dir / "confusion_matrix.png").exists() or (run_dir / ".done").exists())
+
+
 def real_sets() -> list[Path]:
     base = ROOT / "data" / "real"
     return sorted(p for p in base.glob("*") if (p / "source.json").exists()) if base.exists() else []
@@ -120,7 +128,7 @@ def main() -> None:
              "--workers", max(2, args.workers)], "synth")
 
     # 3. Teacher --------------------------------------------------------------
-    if want("teacher", teacher_w.exists()):
+    if want("teacher", trained(teacher_w)):
         run([PY, "training/train.py", "--data", synth_dir / "dataset.yaml", "--model", args.model,
              "--epochs", teacher_epochs, "--imgsz", 640, "--project", project, "--name", f"teacher{tag}",
              "--workers", args.workers, "--cache", "ram" if q else "disk", "--patience", 20, "--device", args.device], "teacher")
@@ -151,7 +159,7 @@ def main() -> None:
         run(cmd, "mix")
 
     # 7. Final ------------------------------------------------------------------
-    if want("final", final_w.exists()):
+    if want("final", trained(final_w)):
         run([PY, "training/train.py", "--data", mix_dir / "dataset.yaml",
              "--model", teacher_w if teacher_w.exists() else args.model,
              "--epochs", final_epochs, "--imgsz", args.final_imgsz, "--project", project,

@@ -17,6 +17,29 @@ function Run($logName, [string[]]$cmd) {
 
 $Venv = Join-Path $Root ".venv\Scripts\python.exe"
 
+function Test-Cuda {
+    & $Venv -c "import sys, torch; ok = torch.cuda.is_available(); print('torch', torch.__version__, 'CUDA OK' if ok else 'NO CUDA', torch.cuda.get_device_name(0) if ok else ''); sys.exit(0 if ok else 1)" 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath "logs\setup.log" -Append | Out-Host
+    return ($LASTEXITCODE -eq 0)
+}
+
+# Installs the GPU build of PyTorch that matches this laptop's NVIDIA driver.
+# Done LAST and with --no-deps so no other package can swap it for the CPU build.
+function Install-CudaTorch {
+    $smi = (& nvidia-smi 2>$null | Out-String)
+    $drv = 0.0
+    if ($smi -match "CUDA Version:\s*(\d+)\.(\d+)") { $drv = [double]("{0}.{1}" -f $Matches[1], $Matches[2]) }
+    Log ("NVIDIA driver supports CUDA up to: " + $drv)
+    $builds = [ordered]@{ "cu130" = 13.0; "cu129" = 12.9; "cu128" = 12.8; "cu126" = 12.6; "cu124" = 12.4; "cu121" = 12.1; "cu118" = 11.8 }
+    foreach ($b in $builds.Keys) {
+        if ($drv -gt 0 -and $builds[$b] -gt $drv) { continue }
+        Log "Trying PyTorch GPU build $b"
+        $rc = Run "setup.log" @($Venv, "-m", "pip", "install", "--upgrade", "--force-reinstall", "--no-deps",
+                                "torch", "torchvision", "--index-url", "https://download.pytorch.org/whl/$b")
+        if ($rc -eq 0 -and (Test-Cuda)) { Log "PyTorch GPU build $b works"; return $true }
+    }
+    return $false
+}
+
 # ---------------------------------------------------------------- setup
 if (-not (Test-Path $Venv)) {
     Log "Setting up Python environment (first run only, ~10-15 min: PyTorch is ~2.5 GB)"
@@ -32,11 +55,15 @@ if (-not (Test-Path $Venv)) {
     if ($base.Length -gt 1) { & $base[0] $base[1] -m venv .venv } else { & $base[0] -m venv .venv }
     if (-not (Test-Path $Venv)) { Log "FAILED: could not create .venv"; exit 1 }
     Run "setup.log" @($Venv, "-m", "pip", "install", "--upgrade", "pip") | Out-Null
-    if ((Run "setup.log" @($Venv, "-m", "pip", "install", "torch", "torchvision", "--index-url", "https://download.pytorch.org/whl/cu124")) -ne 0) { Log "FAILED: PyTorch install (see logs\setup.log)"; exit 1 }
     if ((Run "setup.log" @($Venv, "-m", "pip", "install", "-r", "requirements.txt", "onnx", "onnxslim", "onnxruntime-gpu", "scipy", "pytest")) -ne 0) { Log "FAILED: requirements install (see logs\setup.log)"; exit 1 }
 }
-if ((Run "setup.log" @($Venv, "scripts\check_gpu.py")) -ne 0) { Log "FAILED: GPU not usable from PyTorch (see logs\setup.log)"; exit 1 }
-Log "Setup OK"
+# Make sure PyTorch can actually use the GPU (repairs a CPU-only install in place).
+if (-not (Test-Cuda)) {
+    Log "PyTorch cannot see the GPU - installing the matching GPU build"
+    if (-not (Install-CudaTorch)) { Log "FAILED: no PyTorch GPU build worked. Update the NVIDIA driver (NVIDIA App > Drivers) and run again."; exit 1 }
+}
+Run "setup.log" @($Venv, "scripts\check_gpu.py") | Out-Null
+Log "Setup OK - training will use the GPU"
 
 # ---------------------------------------------------------------- quick check
 if (-not (Test-Path "runs\missions\yolo_quick\mission_log.json")) {

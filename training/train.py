@@ -68,9 +68,44 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--cache", type=str, default="ram", choices=["ram", "disk", "False"],
                    help="Cache dataset in RAM (fastest), disk, or off. Defaults to RAM.")
     p.add_argument("--workers", type=int, default=8, help="Data loader workers.")
+    p.add_argument("--fresh", action="store_true",
+                   help="Start from round 1 even if an unfinished run can be resumed.")
     p.add_argument("--allow-cpu", action="store_true",
                    help="Allow CPU training without failing (not recommended).")
     return p.parse_args()
+
+
+def _resumable(args: argparse.Namespace) -> Path | None:
+    """Return last.pt of an unfinished run with the SAME settings, else None.
+
+    Lets training happen in intervals: stop any time (close the window), start
+    again later, and it continues from the last finished round. A checkpoint is
+    only reused when data, image size and number of rounds match, and it was
+    written after the dataset was last rebuilt, so stale runs are never resumed.
+    """
+    run_dir = Path(args.project) / args.name
+    last = run_dir / "weights" / "last.pt"
+    if args.fresh or not last.exists() or (run_dir / "confusion_matrix.png").exists():
+        return None
+    try:
+        import torch
+        ckpt = torch.load(last, map_location="cpu", weights_only=False)
+    except Exception as e:  # unreadable / half-written checkpoint
+        logger.warning("Cannot read %s (%s); starting fresh.", last, e)
+        return None
+    ta = ckpt.get("train_args") or {}
+    same = (
+        Path(str(ta.get("data", ""))).resolve() == Path(args.data).resolve()
+        and int(ta.get("imgsz", -1)) == int(args.imgsz)
+        and int(ta.get("epochs", -1)) == int(args.epochs)
+    )
+    newer = last.stat().st_mtime > Path(args.data).stat().st_mtime
+    unfinished = int(ckpt.get("epoch", -1)) >= 0
+    if same and newer and unfinished:
+        logger.info("Resuming unfinished run from %s (round %d of %d done).",
+                    last, int(ckpt["epoch"]) + 1, int(args.epochs))
+        return last
+    return None
 
 
 def main() -> None:
@@ -85,6 +120,12 @@ def main() -> None:
             logger.info("W&B API key detected — experiment will be logged to wandb.")
         except ImportError:
             logger.warning("WANDB_API_KEY set but `wandb` is not installed. Skipping.")
+
+    resume_from = _resumable(args)
+    if resume_from is not None:
+        results = YOLO(str(resume_from)).train(resume=True)
+        logger.info("Training complete. Save dir: %s", results.save_dir)
+        return
 
     logger.info("Base model: %s", args.model)
     model = YOLO(args.model)

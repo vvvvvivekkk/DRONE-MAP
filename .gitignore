@@ -1,0 +1,32 @@
+# Generated data (regenerate from scripts, don't commit)
+data/synthetic/
+data/real/
+data/assets/*.fbx
+data/assets/*.obj
+data/assets/*.blend
+
+# Training outputs
+runs/
+*.pt
+*.onnx
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Blender
+*.blend1
+*.blend2
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp

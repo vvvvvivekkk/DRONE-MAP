@@ -1,6 +1,9 @@
 # Generated data (regenerate from scripts, don't commit)
 data/
-benchmarks/
+# Benchmark data is gitignored; the harness scripts + README are not.
+benchmarks/*/
+!benchmarks/README.md
+!benchmarks/download_public.py
 runs/
 *.onnx
 *.engine

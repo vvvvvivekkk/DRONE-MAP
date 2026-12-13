@@ -1,0 +1,81 @@
+# Chennai coastal scene pack
+# Target: Garuda Aerospace (Chennai HQ) + TSAW coastal ops.
+# Characteristics: strong sunlight, sea salt haze, lower building heights,
+# weathered walls, more mold/dampness colours, coconut palms instead of regular trees.
+
+area:
+  size_meters: 60.0
+  ground_rgb: [0.5, 0.42, 0.33]   # Sandy ground
+
+buildings:
+  count_min: 5
+  count_max: 11
+  footprint_m_min: 7.0
+  footprint_m_max: 14.0
+  height_m_min: 4.0               # Mostly low-rise coastal
+  height_m_max: 14.0
+  wall_color_rgb_options:
+    - [0.85, 0.78, 0.6]           # Sun-bleached cream
+    - [0.6, 0.65, 0.5]            # Faded mint
+    - [0.75, 0.55, 0.4]            # Weathered terracotta
+    - [0.55, 0.55, 0.5]           # Cement grey
+  min_gap_m: 3.0
+
+rooftop_obstacles:
+  water_tank:
+    probability_per_roof: 0.7
+    size_cm_min: 85
+    size_cm_max: 140
+    color_rgb: [0.15, 0.3, 0.55]
+  ac_unit:
+    count_per_roof_min: 0
+    count_per_roof_max: 2
+    size_cm: 60
+    color_rgb: [0.8, 0.8, 0.8]
+  satellite_dish:
+    probability_per_roof: 0.35
+    size_cm: 70
+    color_rgb: [0.88, 0.88, 0.88]
+  laundry_rack:
+    probability_per_roof: 0.6     # Hot coast = more outdoor drying
+    size_cm: 110
+    color_rgb: [0.85, 0.65, 0.4]
+
+landing_zone:
+  min_clear_radius_m: 1.5
+
+street_obstacles:
+  tree:
+    density_per_sqm_min: 0.01
+    density_per_sqm_max: 0.025
+    height_m_min: 4.0               # Coconut palms are tall
+    height_m_max: 9.0
+    color_rgb: [0.2, 0.42, 0.15]
+  vehicle:
+    density_per_sqm_min: 0.004
+    density_per_sqm_max: 0.015
+    color_rgb_options:
+      - [0.7, 0.2, 0.2]
+      - [0.9, 0.9, 0.9]
+      - [0.2, 0.3, 0.7]
+      - [0.9, 0.7, 0.1]
+
+camera:
+  altitude_m_min: 15.0
+  altitude_m_max: 45.0
+  tilt_deg_min: -12.0
+  tilt_deg_max: 12.0
+  fov_degrees: 70
+  image_width: 640
+  image_height: 640
+
+lighting:
+  sun_elevation_deg_min: 35       # Closer to equator
+  sun_elevation_deg_max: 88
+  sun_strength_min: 3.0
+  sun_strength_max: 6.0           # Very bright
+  haze_density_min: 0.05
+  haze_density_max: 0.35          # Sea salt haze
+
+render:
+  samples: 40

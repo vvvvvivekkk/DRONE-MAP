@@ -1,0 +1,84 @@
+# Hyderabad / Secunderabad scene pack
+# Target: Garuda Aerospace deployments; Vivek's home market.
+# Characteristics: mixed low-rise, lots of green between buildings,
+# fewer satellite dishes (newer apartments use cable),
+# moderate heat → many ACs, less aggressive haze than Delhi.
+
+area:
+  size_meters: 60.0
+  ground_rgb: [0.42, 0.36, 0.3]
+
+buildings:
+  count_min: 6
+  count_max: 13
+  footprint_m_min: 6.5
+  footprint_m_max: 13.0
+  height_m_min: 5.0
+  height_m_max: 20.0
+  wall_color_rgb_options:
+    - [0.75, 0.68, 0.55]
+    - [0.65, 0.55, 0.45]
+    - [0.8, 0.5, 0.35]
+    - [0.6, 0.7, 0.55]            # Pastel green typical of newer blocks
+    - [0.55, 0.55, 0.55]
+  min_gap_m: 2.5
+
+rooftop_obstacles:
+  water_tank:
+    probability_per_roof: 0.75
+    size_cm_min: 80
+    size_cm_max: 145
+    color_rgb: [0.1, 0.25, 0.55]
+  ac_unit:
+    count_per_roof_min: 0
+    count_per_roof_max: 3
+    size_cm: 60
+    color_rgb: [0.85, 0.85, 0.85]
+  satellite_dish:
+    probability_per_roof: 0.25
+    size_cm: 70
+    color_rgb: [0.9, 0.9, 0.9]
+  laundry_rack:
+    probability_per_roof: 0.4
+    size_cm: 100
+    color_rgb: [0.8, 0.6, 0.4]
+
+landing_zone:
+  min_clear_radius_m: 1.5
+
+street_obstacles:
+  tree:
+    density_per_sqm_min: 0.015
+    density_per_sqm_max: 0.035    # Greener city
+    height_m_min: 3.5
+    height_m_max: 7.5
+    color_rgb: [0.15, 0.4, 0.12]
+  vehicle:
+    density_per_sqm_min: 0.005
+    density_per_sqm_max: 0.018
+    color_rgb_options:
+      - [0.7, 0.2, 0.2]
+      - [0.9, 0.9, 0.9]
+      - [0.2, 0.3, 0.7]
+      - [0.9, 0.7, 0.1]
+      - [0.1, 0.1, 0.1]
+
+camera:
+  altitude_m_min: 15.0
+  altitude_m_max: 50.0
+  tilt_deg_min: -10.0
+  tilt_deg_max: 10.0
+  fov_degrees: 70
+  image_width: 640
+  image_height: 640
+
+lighting:
+  sun_elevation_deg_min: 30
+  sun_elevation_deg_max: 85
+  sun_strength_min: 2.5
+  sun_strength_max: 5.5
+  haze_density_min: 0.0
+  haze_density_max: 0.25
+
+render:
+  samples: 32

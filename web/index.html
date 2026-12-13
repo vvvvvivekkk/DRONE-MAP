@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DRONE-MAP — Perception for Indian delivery drones</title>
+<meta name="description" content="Synthetic-data-driven landing-zone and obstacle perception for Indian delivery drones. Jetson-ready ONNX models, SDK with MAVLink integration.">
+<style>
+  :root {
+    --bg: #0b0d12;
+    --surface: #141821;
+    --ink: #e8ecf4;
+    --muted: #8892a6;
+    --accent: #5be1a0;
+    --accent-2: #4ea6ff;
+    --warn: #ffb547;
+    --border: #1e2330;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 24px 0; border-bottom: 1px solid var(--border); }
+  header .wrap { display: flex; justify-content: space-between; align-items: center; }
+  .logo { font-weight: 700; letter-spacing: -0.02em; font-size: 20px; }
+  .logo span { color: var(--accent); }
+  nav a { color: var(--muted); text-decoration: none; margin-left: 24px; font-size: 14px; }
+  nav a:hover { color: var(--ink); }
+
+  .hero { padding: 80px 0 64px; }
+  .eyebrow { color: var(--accent); font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font-size: 56px; line-height: 1.1; letter-spacing: -0.03em; margin: 12px 0 20px; max-width: 880px; }
+  .subhead { font-size: 20px; color: var(--muted); max-width: 720px; margin-bottom: 32px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    padding: 14px 24px;
+    border-radius: 10px;
+    font-weight: 600;
+    text-decoration: none;
+    font-size: 15px;
+    display: inline-block;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .btn-primary { background: var(--accent); color: #002018; }
+  .btn-primary:hover { transform: translateY(-1px); background: #74ecb0; }
+  .btn-secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--muted); }
+
+  section { padding: 64px 0; border-top: 1px solid var(--border); }
+  h2 { font-size: 36px; letter-spacing: -0.02em; margin: 0 0 16px; }
+  h3 { font-size: 20px; margin: 0 0 8px; }
+  .lead { font-size: 18px; color: var(--muted); max-width: 720px; margin-bottom: 40px; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 28px;
+  }
+  .card h3 { color: var(--ink); }
+  .card p { color: var(--muted); margin: 0; font-size: 15px; }
+  .icon { font-size: 28px; margin-bottom: 12px; display: block; }
+
+  pre {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    overflow-x: auto;
+    font-size: 13px;
+    color: #c8d2e4;
+    font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+  }
+  pre .comment { color: var(--muted); }
+  pre .accent { color: var(--accent); }
+
+  .price-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .price-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 32px; }
+  .price-card.featured { border-color: var(--accent); }
+  .price-card .tier { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; }
+  .price-card .amount { font-size: 36px; font-weight: 700; margin: 12px 0 4px; }
+  .price-card .cadence { color: var(--muted); font-size: 14px; margin-bottom: 20px; }
+  .price-card ul { padding-left: 20px; margin: 0; color: var(--muted); font-size: 15px; }
+  .price-card ul li { margin: 6px 0; }
+
+  form { display: flex; gap: 12px; flex-wrap: wrap; }
+  input[type="email"], input[type="text"] {
+    flex: 1;
+    min-width: 240px;
+    padding: 14px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 15px;
+    font-family: inherit;
+  }
+  input[type="email"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent); }
+
+  footer { padding: 40px 0 60px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
+  footer a { color: var(--muted); text-decoration: none; margin-right: 20px; }
+  footer a:hover { color: var(--ink); }
+
+  @media (max-width: 760px) {
+    h1 { font-size: 40px; }
+    .grid-3, .grid-4, .price-grid { grid-template-columns: 1fr; }
+    nav a { margin-left: 12px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="logo">drone<span>·</span>map</div>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#customers">For operators</a>
+      <a href="https://github.com/vvvvvivekkk/DRONE-MAP">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Perception for Indian delivery drones</span>
+    <h1>Your drone can't see Indian rooftops. We fix that.</h1>
+    <p class="subhead">
+      Landing-zone and obstacle perception trained on procedurally-generated Indian urban scenes. Jetson-ready ONNX models, MAVLink-native SDK, built for Skye Air, Garuda, TSAW, TechEagle and the operators that come after.
+    </p>
+    <div class="cta-row">
+      <a href="#waitlist" class="btn btn-primary">Request pilot access</a>
+      <a href="https://github.com/vvvvvivekkk/DRONE-MAP" class="btn btn-secondary">View on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>What we actually ship</h2>
+    <p class="lead">A perception module you drop into your existing stack, not another full-stack platform.</p>
+    <div class="grid-3">
+      <div class="card">
+        <span class="icon">🗺️</span>
+        <h3>Scene packs</h3>
+        <p>Delhi, Hyderabad, Chennai, Bangalore and more. Each pack encodes real rooftop clutter, building density, lighting and haze for its city.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🧠</span>
+        <h3>Pre-trained models</h3>
+        <p>YOLO11-based landing-zone + obstacle detection. Exported to ONNX and TensorRT. 30+ FPS on Jetson Orin Nano.</p>
+      </div>
+      <div class="card">
+        <span class="icon">🛰️</span>
+        <h3>MAVLink SDK</h3>
+        <p>Python SDK that runs on-device, publishes <code>LANDING_TARGET</code> to PX4/ArduPilot. Integrates in days, not quarters.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="integrate">
+  <div class="wrap">
+    <h2>Looks like this on your drone</h2>
+    <p class="lead">A perception loop you drop in beside your existing flight code.</p>
+<pre><span class="comment"># On your Jetson Orin, next to your flight controller:</span>
+from dronemap_sdk import EdgeDetector
+from dronemap_sdk.mavlink import LandingTargetPublisher
+
+det = <span class="accent">EdgeDetector</span>(onnx_path="/models/dronemap-delhi.onnx")
+pub = <span class="accent">LandingTargetPublisher</span>("udpout:127.0.0.1:14550")
+
+while flying_approach:
+    dets, latency, (w, h) = det.detect_bytes(camera.capture_jpeg())
+    safe = [d for d in dets if d.cls.value == "safe_landing"]
+    if safe:
+        best = max(safe, key=lambda d: d.confidence)
+        pub.send(best.bbox, image_width=w, image_height=h,
+                 altitude_m=telemetry.altitude_m, fov_degrees=70.0)
+    <span class="comment"># Flight controller takes over the final descent on LANDING_TARGET.</span></pre>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <h2>Pricing</h2>
+    <p class="lead">Priced for Indian B2B drone ops. Monthly in INR; enterprise in ₹ lakhs/year.</p>
+    <div class="price-grid">
+      <div class="price-card">
+        <div class="tier">Starter</div>
+        <div class="amount">₹2 lakh</div>
+        <div class="cadence">/ month</div>
+        <ul>
+          <li>Pre-trained landing-zone model (ONNX)</li>
+          <li>1 city scene pack</li>
+          <li>10,000 sample synthetic images</li>
+          <li>Python SDK (cloud + edge)</li>
+          <li>Community support</li>
+        </ul>
+      </div>
+      <div class="price-card featured">
+        <div class="tier">Growth</div>
+        <div class="amount">₹8 lakh</div>
+        <div class="cadence">/ month</div>
+        <ul>
+          <li>Starter plus:</li>
+          <li>Obstacle-detection model</li>
+          <li>Custom scene pack (your city)</li>
+          <li>Quarterly model refresh</li>
+          <li>SLA support, dedicated Slack channel</li>
+        </ul>
+      </div>
+      <div class="price-card">
+        <div class="tier">Enterprise</div>
+        <div class="amount">₹30 lakh+</div>
+        <div class="cadence">/ year</div>
+        <ul>
+          <li>Growth plus:</li>
+          <li>Bespoke training on your real footage</li>
+          <li>On-prem inference deployment</li>
+          <li>Dedicated perception engineer</li>
+          <li>NDA, data residency in India</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="customers">
+  <div class="wrap">
+    <h2>Built for Indian operators</h2>
+    <p class="lead">If you're flying in India and dropping packages, you already know the problem.</p>
+    <div class="grid-4">
+      <div class="card"><h3>Skye Air Mobility</h3><p>Dense Gurugram ops. 3.6M+ deliveries. Winter smog.</p></div>
+      <div class="card"><h3>Garuda Aerospace</h3><p>Chennai HQ. 400-district rollout. Coastal + urban.</p></div>
+      <div class="card"><h3>TSAW Drones</h3><p>Hub-and-spoke delivery. Medical + e-commerce.</p></div>
+      <div class="card"><h3>TechEagle, Vecros</h3><p>Hyderabad and Delhi corridors. Mid-stage scale-ups.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="waitlist">
+  <div class="wrap">
+    <h2>Pilot slots — Q1 2027</h2>
+    <p class="lead">Three pilot operators. Discount pricing in exchange for shared real-world footage. Email the founder directly.</p>
+    <form onsubmit="event.preventDefault(); alert('Thanks. We will be in touch.');">
+      <input type="text" placeholder="Your company" required>
+      <input type="email" placeholder="you@yourcompany.com" required>
+      <button class="btn btn-primary" type="submit">Request pilot access</button>
+    </form>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div style="margin-bottom:12px;">
+      <a href="https://github.com/vvvvvivekkk/DRONE-MAP">GitHub</a>
+      <a href="https://github.com/vvvvvivekkk/agri-sync">Sibling project (agri-sync)</a>
+      <a href="https://linkedin.com/in/vivekreddyaleti">Founder</a>
+    </div>
+    DRONE-MAP is built by Vivek Reddy (Hyderabad / Taiwan). © 2026. Apache 2.0 for the open-source generator + SDK; model weights licensed separately.
+  </div>
+</footer>
+
+</body>
+</html>

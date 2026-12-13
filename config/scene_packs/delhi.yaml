@@ -1,0 +1,83 @@
+# Delhi / Gurugram scene pack
+# Target: Skye Air Mobility's live delivery corridors.
+# Characteristics: dense residential rooftops, moderate building heights,
+# high AC density, satellite dish on most roofs, some cross-city wires,
+# notable winter smog haze.
+
+area:
+  size_meters: 55.0
+  ground_rgb: [0.4, 0.33, 0.28]   # Delhi dust-brown
+
+buildings:
+  count_min: 8
+  count_max: 16
+  footprint_m_min: 5.5
+  footprint_m_max: 11.0
+  height_m_min: 6.0               # 2-storey minimum (Delhi density)
+  height_m_max: 22.0              # Up to 7-storey walk-ups
+  wall_color_rgb_options:
+    - [0.75, 0.68, 0.55]          # Beige stucco
+    - [0.6, 0.45, 0.35]           # Brown rendered
+    - [0.55, 0.5, 0.45]           # Delhi concrete grey
+    - [0.8, 0.5, 0.35]            # Terracotta exposed brick
+  min_gap_m: 1.5                  # Tight Delhi alleys
+
+rooftop_obstacles:
+  water_tank:
+    probability_per_roof: 0.85    # Nearly every rooftop
+    size_cm_min: 90
+    size_cm_max: 160
+    color_rgb: [0.1, 0.25, 0.55]  # Classic blue Sintex
+  ac_unit:
+    count_per_roof_min: 1
+    count_per_roof_max: 4         # Hot summers → many ACs
+    size_cm: 65
+    color_rgb: [0.85, 0.85, 0.85]
+  satellite_dish:
+    probability_per_roof: 0.5     # Many Tata Sky / Airtel dishes
+    size_cm: 75
+    color_rgb: [0.9, 0.9, 0.9]
+  laundry_rack:
+    probability_per_roof: 0.5
+    size_cm: 110
+    color_rgb: [0.8, 0.6, 0.4]
+
+landing_zone:
+  min_clear_radius_m: 1.5
+
+street_obstacles:
+  tree:
+    density_per_sqm_min: 0.008
+    density_per_sqm_max: 0.02
+    height_m_min: 3.0
+    height_m_max: 6.5
+    color_rgb: [0.2, 0.35, 0.1]
+  vehicle:
+    density_per_sqm_min: 0.008
+    density_per_sqm_max: 0.025    # Delhi = more vehicles
+    color_rgb_options:
+      - [0.7, 0.2, 0.2]
+      - [0.9, 0.9, 0.9]
+      - [0.2, 0.3, 0.7]
+      - [0.9, 0.7, 0.1]           # Yellow-black auto-rickshaw
+      - [0.1, 0.1, 0.1]
+
+camera:
+  altitude_m_min: 18.0            # Skye Air approaches ~20m
+  altitude_m_max: 45.0
+  tilt_deg_min: -8.0
+  tilt_deg_max: 8.0
+  fov_degrees: 65
+  image_width: 640
+  image_height: 640
+
+lighting:
+  sun_elevation_deg_min: 20
+  sun_elevation_deg_max: 75
+  sun_strength_min: 1.8           # Hazier average
+  sun_strength_max: 4.5
+  haze_density_min: 0.1
+  haze_density_max: 0.5           # Winter smog
+
+render:
+  samples: 48                     # Slightly higher for photorealism

@@ -60,7 +60,17 @@ def is_completed(d: Path) -> bool:
         return False
 
 
+def keep_awake() -> None:
+    """Stop Windows from sleeping while the pipeline runs (released when it exits)."""
+    if sys.platform == "win32":
+        import ctypes
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+        ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+        print("[pipeline] Windows sleep blocked while training runs (screen may still turn off).")
+
+
 def main() -> None:
+    keep_awake()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="small numbers for a fast end-to-end check")
     ap.add_argument("--from", dest="start", choices=STAGES, default=None, help="force re-run from this stage")

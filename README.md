@@ -68,7 +68,7 @@ train_gpu.bat --from complete
 Your own drone videos (pre-labelled by the model, then you correct them in CVAT / Label Studio):
 
 ```bat
-.venv\Scripts\python scripts\autolabel_video.py --src D:\videos\tello --teacher runs\dronemap\final\weights\best.pt --out data\real\own_tello
+.venv\Scripts\python scripts\autolabel_video.py --videos D:\videos\tello --teacher runs\dronemap\final\weights\best.pt --out data\real\own_tello
 ```
 
 ## Other entry points

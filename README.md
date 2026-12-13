@@ -40,7 +40,7 @@ Tested target: RTX 4060 Laptop (8 GB).
 
 1. Install **Python 3.11** from python.org (tick *Add to PATH*) and a recent NVIDIA driver.
 2. Double-click **`setup_gpu.bat`** — creates `.venv`, installs PyTorch (CUDA 12.4) and everything else, then checks the GPU.
-3. Double-click **`train_gpu.bat`** — runs the whole pipeline (below). Overnight on a 4060.
+3. Double-click **`start_training.bat`** (does step 2 for you if needed, then a quick check run, then the full run; progress in `logs\status.log`). Or **`train_gpu.bat`** — runs the whole pipeline (below). Overnight on a 4060.
    - Quick 30–45 min check first: `train_gpu.bat --quick`
    - It is resumable: if it stops, run it again and finished stages are skipped.
    - Redo from a stage: `train_gpu.bat --from final`

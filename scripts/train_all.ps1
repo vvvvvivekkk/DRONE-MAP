@@ -77,6 +77,15 @@ if (-not (Test-Path "runs\missions\yolo_quick\mission_log.json")) {
 
 # ---------------------------------------------------------------- full run
 Log "Full training run (overnight). Safe to stop and restart: finished stages are skipped."
+# Remember the options, so a restart (from either .bat) continues the SAME run
+# instead of starting a different one from round 1.
+$OptFile = "logs\last_options.txt"
+if ($PipelineArgs.Count -gt 0) {
+    Set-Content -Path $OptFile -Value ($PipelineArgs -join " ")
+} elseif (Test-Path $OptFile) {
+    $saved = (Get-Content $OptFile -Raw).Trim()
+    if ($saved) { $PipelineArgs = $saved -split "\s+"; Log "Continuing with the previous options" }
+}
 if ($PipelineArgs.Count -gt 0) { Log ("Full-run options: " + ($PipelineArgs -join " ")) }
 Run "full.log" (@($Venv, "scripts\pipeline.py") + $PipelineArgs) | Out-Null
-if (Test-Path "runs\missions\yolo\mission_log.json") { Log "ALL DONE: runs\missions\yolo\mission.gif" } else { Log "Full run stopped early (see logs\full.log). Double-click start_training.bat to resume." }
+if (Test-Path "runs\missions\yolo\mission_log.json") { Log "ALL DONE: runs\missions\yolo\mission.gif" } else { Log "Full run stopped (see logs\full.log). Double-click start_training_fast.bat (or start_training.bat) to continue from the next round." }

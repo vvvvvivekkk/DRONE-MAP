@@ -1,0 +1,120 @@
+{
+  "weights": "/tmp/v1_best.pt",
+  "imgsz": 800,
+  "sources": {
+    "visdrone_test": {
+      "images": 300,
+      "covered": [
+        "person",
+        "vehicle"
+      ],
+      "classes": {
+        "person": {
+          "ap50": 0.5233,
+          "ap50_95": 0.2153
+        },
+        "vehicle": {
+          "ap50": 0.7699,
+          "ap50_95": 0.4825
+        }
+      },
+      "speed_ms": {
+        "preprocess": 1.02,
+        "inference": 223.46,
+        "loss": 0.0,
+        "postprocess": 17.25
+      }
+    },
+    "visdrone_mot": {
+      "images": 300,
+      "covered": [
+        "person",
+        "vehicle"
+      ],
+      "classes": {
+        "person": {
+          "ap50": 0.517,
+          "ap50_95": 0.2015
+        },
+        "vehicle": {
+          "ap50": 0.639,
+          "ap50_95": 0.3449
+        }
+      },
+      "speed_ms": {
+        "preprocess": 1.07,
+        "inference": 224.16,
+        "loss": 0.0,
+        "postprocess": 21.1
+      }
+    },
+    "dut_antiuav": {
+      "images": 300,
+      "covered": [
+        "drone"
+      ],
+      "classes": {
+        "drone": {
+          "ap50": 0.3643,
+          "ap50_95": 0.1548
+        }
+      },
+      "speed_ms": {
+        "preprocess": 1.11,
+        "inference": 225.71,
+        "loss": 0.0,
+        "postprocess": 6.75
+      }
+    },
+    "aot": {
+      "images": 300,
+      "covered": [
+        "bird",
+        "drone"
+      ],
+      "classes": {
+        "bird": {
+          "ap50": 0.0124,
+          "ap50_95": 0.0046
+        },
+        "drone": {
+          "ap50": 0.0,
+          "ap50_95": 0.0
+        }
+      },
+      "speed_ms": {
+        "preprocess": 2.06,
+        "inference": 423.3,
+        "loss": 0.0,
+        "postprocess": 1.37
+      }
+    },
+    "ttpla": {
+      "images": 220,
+      "covered": [
+        "power_line"
+      ],
+      "classes": {
+        "power_line": {
+          "ap50": 0.0285,
+          "ap50_95": 0.0111
+        }
+      },
+      "speed_ms": {
+        "preprocess": 1.17,
+        "inference": 238.56,
+        "loss": 0.0,
+        "postprocess": 5.04
+      }
+    }
+  },
+  "per_class_ap50": {
+    "person": 0.5202,
+    "vehicle": 0.7045,
+    "drone": 0.1822,
+    "bird": 0.0124,
+    "power_line": 0.0285
+  },
+  "fair_map50_person_vehicle": 0.6123,
+  "fair_map50_all_tested": 0.2896
+}

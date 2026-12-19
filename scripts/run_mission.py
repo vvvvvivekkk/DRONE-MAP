@@ -39,6 +39,8 @@ def main() -> None:
     p.add_argument("--encounters", type=int, default=3, help="Birds/drones steered across the route.")
     p.add_argument("--frame-every", type=int, default=2)
     p.add_argument("--no-gif", action="store_true")
+    p.add_argument("--no-replan", action="store_true", help="Baseline: never re-plan around hazards")
+    p.add_argument("--no-tracking", action="store_true", help="YOLO mode: treat each frame on its own")
     args = p.parse_args()
 
     scene = yaml.safe_load(open(args.config))
@@ -53,7 +55,7 @@ def main() -> None:
     cfg = MissionConfig(world_size=args.world_size, seed=args.seed, cruise_alt_m=args.cruise_alt,
                         speed_mps=args.speed, perception=args.perception, weights=args.weights,
                         conf=args.conf, encounters=args.encounters, frame_every=args.frame_every,
-                        gif=not args.no_gif)
+                        gif=not args.no_gif, replan=not args.no_replan, tracking=not args.no_tracking)
     sim = MissionSim(cfg, scene, args.out)
     print(f"[mission] city {args.world_size:.0f} m, seed {args.seed}, perception={args.perception}")
     summary = sim.run()

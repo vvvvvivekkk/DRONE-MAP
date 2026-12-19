@@ -48,6 +48,8 @@ class Writer:
         if isinstance(img, np.ndarray):
             img = Image.fromarray(img)
         img = img.convert("RGB")
+        (self.out / "images" / split).mkdir(parents=True, exist_ok=True)
+        (self.out / "labels" / split).mkdir(parents=True, exist_ok=True)
         w, h = img.size
         s = self.max_side / max(w, h)
         if s < 1.0:
@@ -74,6 +76,8 @@ class Writer:
         (self.out / "dataset.yaml").write_text(
             f"# {self.name} (real) — covered classes: {', '.join(self.covered)}\n"
             f"path: {self.out.resolve().as_posix()}\ntrain: images/train\nval: images/val\n"
+            + ("test: images/test\n" if (self.out / "images" / "test").exists() else "")
+            +
             "names:\n" + "".join(f"  {i}: {n}\n" for i, n in enumerate(CLASSES)))
         return manifest
 

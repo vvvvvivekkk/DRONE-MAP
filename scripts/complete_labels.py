@@ -50,7 +50,8 @@ def _read(p: Path):
 
 
 def complete(real: Path, teacher: str, imgsz: int = 960, device: str = "0", batch: int = 16,
-             thresholds: dict | None = None, overlap_iou: float = 0.6) -> dict:
+             thresholds: dict | None = None, overlap_iou: float = 0.6,
+             splits: tuple = ("train", "val")) -> dict:
     from ultralytics import YOLO
 
     src = json.loads((real / "source.json").read_text())
@@ -71,7 +72,7 @@ def complete(real: Path, teacher: str, imgsz: int = 960, device: str = "0", batc
     model = YOLO(teacher)
     added: dict[str, int] = {c: 0 for c in uncovered}
     n = 0
-    for split in ("train", "val"):
+    for split in splits:
         img_dir = real / "images" / split
         imgs = sorted(img_dir.glob("*.jpg")) + sorted(img_dir.glob("*.png"))
         if not imgs:
@@ -106,6 +107,7 @@ def complete(real: Path, teacher: str, imgsz: int = 960, device: str = "0", batc
                 print(f"    {k}/{len(imgs)}", flush=True)
 
     src["completed"] = True
+    src["completed_splits"] = list(splits)   # test is never completed: fair scores use human labels only
     src["completion"] = {"teacher": str(teacher), "thresholds": {c: th[c] for c in uncovered},
                          "added": added, "images": n}
     (real / "source.json").write_text(json.dumps(src, indent=2))
@@ -121,9 +123,12 @@ def main() -> None:
     p.add_argument("--device", default="0")
     p.add_argument("--batch", type=int, default=16)
     p.add_argument("--overlap-iou", type=float, default=0.6)
+    p.add_argument("--splits", nargs="*", default=["train", "val"],
+                   help="Which splits the teacher fills. v2 uses 'train' only so val/test stay human-labelled.")
     args = p.parse_args()
     for r in args.real:
-        complete(r, args.teacher, args.imgsz, args.device, args.batch, overlap_iou=args.overlap_iou)
+        complete(r, args.teacher, args.imgsz, args.device, args.batch, overlap_iou=args.overlap_iou,
+                 splits=tuple(args.splits))
 
 
 if __name__ == "__main__":

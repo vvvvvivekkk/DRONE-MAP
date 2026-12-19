@@ -37,6 +37,7 @@ from .classes import CLASS_COLORS, CLASSES, TYPICAL_SIZE_M
 from .occupancy import OccupancyMap, build_occupancy
 from .planner import free_above, path_blocked, plan_path
 from .render import Renderer
+from .tracking import HazardTracker
 from .world import Box, Prism, World, WorldObject, build_world
 
 
@@ -62,6 +63,8 @@ class MissionConfig:
     hazard_ttl_s: float = 4.0
     lookahead_m: float = 70.0
     replan_weight: float = 1.5
+    replan: bool = True                   # False = fly the first route blindly (baseline for the report)
+    tracking: bool = True                 # link YOLO detections over time -> velocity -> predicted no-go tubes
     encounters: int = 3                   # birds/drones scheduled to cross the route
     approach_height_m: float = 12.0       # hover height above roof before landing
     drop_time_s: float = 3.0
@@ -155,6 +158,7 @@ class MissionSim:
         self.min_sep: dict[str, float] = {"bird": 1e9, "drone": 1e9}
         self.collisions = 0
         self.replans = 0
+        self.tracker = HazardTracker() if cfg.tracking else None
         self.phase = "init"
         self._minimap_base: Optional[Image.Image] = None
 
@@ -192,10 +196,15 @@ class MissionSim:
         # 1) Takeoff
         self.phase = "takeoff"
         safe_alt = free_above(self.om, hx, hy, max(hz + 12, 12.0))
+        if safe_alt is None:
+            return self._finish(t_wall, success=False, reason="no free airspace above the hub")
         self._vertical_to(safe_alt)
 
         # 2) Cruise out
-        approach = (dz.cx, dz.cy, free_above(self.om, dz.cx, dz.cy, dz.z + cfg.approach_height_m))
+        z_app = free_above(self.om, dz.cx, dz.cy, dz.z + cfg.approach_height_m)
+        if z_app is None:
+            return self._finish(t_wall, success=False, reason="no free airspace above the destination")
+        approach = (dz.cx, dz.cy, z_app)
         self.phase = "cruise_out"
         if not self._cruise_to(approach, schedule_encounters=True):
             return self._finish(t_wall, success=False, reason="cruise_out failed")
@@ -216,11 +225,12 @@ class MissionSim:
             for _ in range(int(cfg.drop_time_s / cfg.dt)):
                 self._tick(perceive=False)
             self.phase = "ascend"
-            self._vertical_to(free_above(self.om, self.pos[0], self.pos[1], dz.z + cfg.approach_height_m))
+            z_up = free_above(self.om, self.pos[0], self.pos[1], dz.z + cfg.approach_height_m)
+            self._vertical_to(z_up if z_up is not None else float(self.pos[2]) + cfg.approach_height_m)
 
         # 4) Cruise home
         self.phase = "cruise_home"
-        home_approach = (hx, hy, free_above(self.om, hx, hy, max(hz + 12, 12.0)))
+        home_approach = (hx, hy, safe_alt)
         if not self._cruise_to(home_approach, schedule_encounters=True):
             return self._finish(t_wall, success=False, reason="cruise_home failed")
 
@@ -273,7 +283,7 @@ class MissionSim:
                 self.yaw = math.atan2(d[1], d[0])
             self.pos = self.pos + d / n * min(n, cfg.speed_mps * cfg.dt)
             hazards = self._tick(perceive=True)
-            if hazards:
+            if hazards and cfg.replan:
                 blocked_at = path_blocked(self.om, path, wp, cfg.lookahead_m, start_point=tuple(self.pos))
                 if blocked_at is not None:
                     rp = plan_path(self.om, tuple(self.pos), goal, cfg.cruise_alt_m,
@@ -364,14 +374,22 @@ class MissionSim:
         dets = self.perception.detect(self.world, cam, res) if perceive or need_frame else []
         for d in dets:
             self.detections_count[d["cls"]] = self.detections_count.get(d["cls"], 0) + 1
+        if self.tracker is not None and self.perception.model is not None and not nadir:
+            self.tracker.update(dets, self.t, cam.C)
         if perceive and not nadir:
             for d in dets:
                 if d["cls"] in ("bird", "drone") and d.get("pos") is not None:
                     p = np.asarray(d["pos"], float)
                     # Predict ~1.5 s ahead along observed velocity (oracle knows it;
                     # YOLO mode stamps a larger static sphere instead).
+                    # (YOLO + tracker: velocity comes from the tracker, a bit noisier -> 1.15x radius)
                     vel = np.asarray(d.get("vel") or (0, 0, 0), float)
-                    r = cfg.hazard_radius_m if d.get("vel") is not None else cfg.hazard_radius_m * 1.4
+                    if d.get("vel") is None:
+                        r = cfg.hazard_radius_m * 1.4
+                    elif "tid" in d:
+                        r = cfg.hazard_radius_m * 1.15
+                    else:
+                        r = cfg.hazard_radius_m
                     for tau in (0.0, 0.75, 1.5, 2.25, 3.0):
                         q = p + vel * tau
                         self.om.stamp_dynamic(float(q[0]), float(q[1]), float(q[2]), r, cfg.hazard_ttl_s)

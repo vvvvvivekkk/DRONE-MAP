@@ -1,5 +1,9 @@
 # DRONE-MAP — SkyMap
 
+> **v2 (Dec 2026):** real human-labelled data for drones, birds and power lines, fair scoring,
+> the comparison table, tracking, speed tests and 20-city flight tests. See [docs/V2.md](docs/V2.md)
+> and double-click `start_v2.bat`.
+
 **Google Maps for delivery drones: a 3D map to plan the route, eyes to see what the map doesn't know, and the logic to fly out, drop the parcel, and come home.**
 
 A delivery drone needs to answer three questions on every flight:
